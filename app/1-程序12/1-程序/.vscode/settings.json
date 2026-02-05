@@ -1,0 +1,10 @@
+{
+    "files.associations": {
+        "fifo.h": "c",
+        "getparamform4g.h": "c",
+        "ota.h": "c",
+        "stdio.h": "c",
+        "rs485.h": "c",
+        "stddef.h": "c"
+    }
+}

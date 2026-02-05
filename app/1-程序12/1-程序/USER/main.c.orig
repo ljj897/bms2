@@ -1,0 +1,280 @@
+#include "led.h"
+#include "delay.h"
+#include "oled.h"
+#include "usart3.h"
+#include "usart.h"
+#include "timer.h"
+#include "fifo.h"
+#include "rs485.h"
+#include "protocol.h"
+#include "getparamform4G.h"
+#include "core_cm3.h"
+#include "EC800M.h"
+#include "alarm.h"
+#include "TPV6823.h"
+#include "OTA.h"
+#include "W25Q64.h"
+#include "addr.h"
+
+void Uart1_SendStr(const char *SendBuf);
+
+void send_to_Aliyun(void);
+void send_to_Aliyun2(void);
+int GetParamFormICCID(void);
+int GetParamFormIMEI(void);
+int GetParamFormGPS(void);
+extern char  secondflag;
+extern int port_num;
+int preheat(void);
+
+extern int preheating;
+extern int restart;
+extern int coerce;
+
+extern u8 connect_flag;
+extern int DownloadFile_Flag;
+
+void command(void)
+{
+    port_num=1;
+    printf("%d,%d,%d",preheating,restart,coerce);
+    if(preheating==1)
+    {   on_Preheat();
+        preheating=2;
+    }
+    else if(preheating==0)
+    {   off_Preheat();
+        preheating=2;
+    }
+    else {
+        preheating=2;
+    }
+
+    if(restart==1)
+    {   Restart();
+        restart=0;
+    }
+    else {
+        restart=0;
+    }
+
+    if(coerce==1)
+    {   Coerce();
+        coerce=0;
+    }
+    else {
+        coerce=0;
+    }
+}
+void Uart3_SendDATA(u8 *SendBuf, u8 len) // 串口3打印数据
+{
+    u8 i;
+    for (i = 0; i < len; i++)
+    {
+        while ((USART3->SR & 0X40) == 0)
+        {
+        } // 等待发送完成
+        USART3->DR = (u8)SendBuf[i];
+    }
+}
+
+char AliIot_DevDate_publish_int(char *attr, int value)
+{
+    //{"params":{"temperature":43,"Humidity":11},"version":"1.0","method":"thing.event.property.post"} //4G透传格式
+//    char *strx;
+
+    u8 data_len,datastr[10],send_jason[200];
+
+    data_len=Mqttaliyun_Savedata_int(send_jason,attr,value);
+    sprintf((char *)datastr,"%d",data_len);
+
+    port_num=3;
+    printf("AT+QMTPUBEX=0,0,0,0,\"%s\",%s\r\n",PubTopic,datastr);//发布消息
+    delay_ms(100);
+    Uart3_SendDATA(send_jason,data_len);
+
+//    strx=strstr((const char*)RxBuffer,(const char*)"+QMTPUBEX: 0,0,0");//发布成功   +QMTPUBEX: 0,0,0
+//    while(strx==NULL)
+//    {
+//        strx=strstr((const char*)RxBuffer,(const char*)"+QMTPUBEX: 0,0,0");//发布成功   +QMTPUBEX: 0,0,0
+//    }
+
+    return 0;
+}
+
+char AliIot_DevDate_publish_float(char *attr, float value)
+{
+    //{"params":{"temperature":43,"Humidity":11},"version":"1.0","method":"thing.event.property.post"} //4G透传格式
+
+//    char *strx;
+
+    u8 data_len,datastr[10],send_jason[200];
+
+    data_len=Mqttaliyun_Savedata_float(send_jason,attr,value);
+    sprintf((char *)datastr,"%d",data_len);
+
+    port_num=3;
+    printf("AT+QMTPUBEX=0,0,0,0,\"%s\",%s\r\n",PubTopic,datastr);//发布消息
+    delay_ms(100);
+    Uart3_SendDATA(send_jason,data_len);
+
+//    strx=strstr((const char*)RxBuffer,(const char*)"+QMTPUBEX: 0,0,0");//发布成功   +QMTPUBEX: 0,0,0
+//    while(strx==NULL)
+//    {
+//        strx=strstr((const char*)RxBuffer,(const char*)"+QMTPUBEX: 0,0,0");//发布成功   +QMTPUBEX: 0,0,0
+//    }
+
+    return 0;
+}
+
+char AliIot_DevDate_publish_string(char *attr, char *value) {
+    //{"params":{"temperature":43,"Humidity":11},"version":"1.0","method":"thing.event.property.post"} //4G透传格式
+//   char *strx;
+
+    u8 data_len,datastr[200],send_jason[200];
+
+    data_len=Mqttaliyun_Savedata_string(send_jason,attr,value);
+    sprintf((char *)datastr,"%d",data_len);
+
+    port_num=3;
+    printf("AT+QMTPUBEX=0,0,0,0,\"%s\",%s\r\n",PubTopic,datastr);//发布消息
+    delay_ms(100);
+    Uart3_SendDATA(send_jason,data_len);
+
+//    strx=strstr((const char*)RxBuffer,(const char*)"+QMTPUBEX: 0,0,0");//发布成功   +QMTPUBEX: 0,0,0
+//    while(strx==NULL)
+//    {
+//        strx=strstr((const char*)RxBuffer,(const char*)"+QMTPUBEX: 0,0,0");//发布成功   +QMTPUBEX: 0,0,0
+//    }
+
+    return 0;
+}
+
+
+int main(void)
+{
+
+    SystemInit();
+    NVIC_PriorityGroupConfig(NVIC_PriorityGroup_2);
+    delay_init();
+    LedInit();
+    Read_PC13_State() ;
+    
+ #ifdef USE_W25Q64   
+    W25Q64_Init();
+ #endif
+    
+    uart_init(115200);
+    uart2_init(9600);
+    uart3_init(115200);
+    GPIO_Init_PB1();        // 初始化 GPIO PA0 用于喂狗
+    TIM3_Init();
+
+    EC800M_Init();
+    MQTT_Init();
+
+    port_num=1;
+
+    Rs485_Init();
+
+    FIFO_Init(&USART2_fifo);
+
+//void md5_test();
+//md5_test();
+
+    TIM2_Int_Init(9999,7199);//1S进入一次中断
+
+#if 1 
+    AliIot_DevDate_PubVersion("0.0");
+    
+    AliIot_DevDate_GetFileInfo();
+    
+#ifdef USE_W25Q64    
+    Erase_W25Q64(16); //擦除64K
+#else
+    Erase_UserFlash(60);
+#endif
+
+    AliIot_DevDate_DownFile("1.0",Upgrade_OTA.streamId,Upgrade_OTA.size);
+    
+    
+    for(int i=0;i<18;i++)
+    {
+        port_num=1;
+        printf("downloading  bytes:%u\r\n",Upgrade_OTA.downloadbyte_cnt);
+        delay_ms(1000);
+    }
+    
+    port_num=1;
+    printf("download bytes:%u\r\n",Upgrade_OTA.downloadbyte_cnt);
+
+#endif
+    
+#ifdef USE_W25Q64 
+
+    Read_data_header(&Upgrade_OTA.bin_addr);
+    
+    port_num=1;
+    delay_ms(10);
+    printf("bin size:%d %d %d\r\n",Upgrade_OTA.size,Upgrade_OTA.streamId,Upgrade_OTA.bin_addr);
+
+    read_from_w25q64(Upgrade_OTA.size,Upgrade_OTA.bin_addr);
+    
+    
+#else
+		Read_data_header(&Upgrade_OTA.bin_addr);
+    port_num=1;
+    delay_ms(10);
+    printf("bin size:%d %d %d\r\n",Upgrade_OTA.size,Upgrade_OTA.streamId,Upgrade_OTA.bin_addr);
+
+    read_from_OnchipFlash(Upgrade_OTA.size,Upgrade_OTA.bin_addr);
+#endif   
+		connect_flag =0;
+    DownloadFile_Flag=0;
+ 
+    while(1)
+    {
+
+        if(secondflag>=10)
+        {
+
+            GetParamFormICCID();
+            delay_ms(500);
+            GetParamFormIMEI();
+            delay_ms(500);
+            GetParamFormGPS();
+            delay_ms(500);
+            send_to_Aliyun2();
+            delay_ms(500);
+            command();
+            delay_ms(500);
+
+            readBasicInfoStatus();
+            delay_ms(1000);
+            readCellVoltages();
+            delay_ms(1000);
+            command();
+            delay_ms(500);
+            getHardwareVersion();
+            delay_ms(1000);
+            getSoftwareVersion();
+            delay_ms(1000);
+
+
+
+
+
+            alarm_send();
+            delay_ms(500);
+            send_to_Aliyun();
+            delay_ms(500);
+            command();
+            delay_ms(500);
+
+            secondflag=0;
+        }
+
+
+
+    }
+}

@@ -1,0 +1,38 @@
+#include "stm32f10x.h" // 标准外设库头文件
+#include "delay.h"
+#include "alarm.h"
+#include <stdio.h>
+void GPIO_Config(void);
+char AliIot_DevDate_publish_int(char *att1, int data1);//上传整数
+char AliIot_DevDate_publish_float(char *att1, float data1);//上传浮点数
+extern int port_num;
+int alarm;
+void alarm_send(void) {
+
+        // 定义变量存储PC13的状态
+   
+
+        // 读取PC13引脚的电平状态并赋值
+        if (GPIO_ReadInputDataBit(GPIOC, GPIO_Pin_13) == Bit_RESET) {
+            alarm = 0;  // PC13低电平，赋值0
+        } else {
+            alarm = 1;  // PC13高电平，赋值1
+        }
+AliIot_DevDate_publish_int("alarm",1);
+port_num=1;
+printf("alarm=%d\r\n", alarm);
+	delay_ms(500);//每一条数据都加1S延时
+
+}
+
+// 配置GPIOC的PC13为输入模式
+void Read_PC13_State(void) {
+    // 使能GPIOC时钟
+    RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOC, ENABLE);
+
+    GPIO_InitTypeDef GPIO_InitStructure;
+    GPIO_InitStructure.GPIO_Pin = GPIO_Pin_13;
+    GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPU; // 上拉输入模式
+    GPIO_InitStructure.GPIO_Speed = GPIO_Speed_2MHz;
+    GPIO_Init(GPIOC, &GPIO_InitStructure);
+}

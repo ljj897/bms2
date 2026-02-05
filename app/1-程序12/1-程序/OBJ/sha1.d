@@ -1,0 +1,10 @@
+..\obj\sha1.o: ..\Mbedtls\library\sha1.c
+..\obj\sha1.o: ..\Mbedtls\include\mbedtls/config.h
+..\obj\sha1.o: ..\Mbedtls\include\mbedtls/check_config.h
+..\obj\sha1.o: D:\Keil_v5\ARM\ARMCC\Bin\..\include\limits.h
+..\obj\sha1.o: ..\Mbedtls\include\mbedtls/sha1.h
+..\obj\sha1.o: D:\Keil_v5\ARM\ARMCC\Bin\..\include\stddef.h
+..\obj\sha1.o: D:\Keil_v5\ARM\ARMCC\Bin\..\include\stdint.h
+..\obj\sha1.o: ..\Mbedtls\include\mbedtls/platform_util.h
+..\obj\sha1.o: ..\Mbedtls\include\mbedtls/error.h
+..\obj\sha1.o: D:\Keil_v5\ARM\ARMCC\Bin\..\include\string.h

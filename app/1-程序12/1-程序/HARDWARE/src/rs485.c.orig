@@ -1,0 +1,138 @@
+#include "rs485.h"
+
+#include "stm32f4xx_hal.h"
+
+// UART Handle, IO引脚定义
+extern UART_HandleTypeDef huart2;
+#define IO_PIN_TXRX_CTRL GPIO_PIN_X  // 替换为实际的IO引脚
+#define IO_PORT_TXRX_CTRL GPIOX       // 替换为实际的GPIO端口
+
+// 帧结构定义
+#define FRAME_START_1 0x49
+#define FRAME_START_2 0x4E
+#define FRAME_START_3 0x4C
+#define FRAME_STOP    0x46
+#define BROADCAST_ADDR 0xFF
+
+// CMD/ID 定义
+#define CMD_HANDSHAKE 0x00
+#define CMD_HANDSHAKE_CONFIRM 0x01
+// 其他命令定义...
+
+// IO引脚收发切换：0为接收模式，1为发送模式
+void Set_Transmit_Mode() {
+    HAL_GPIO_WritePin(IO_PORT_TXRX_CTRL, IO_PIN_TXRX_CTRL, GPIO_PIN_SET);
+}
+
+void Set_Receive_Mode() {
+    HAL_GPIO_WritePin(IO_PORT_TXRX_CTRL, IO_PIN_TXRX_CTRL, GPIO_PIN_RESET);
+}
+
+// 发送数据帧
+HAL_StatusTypeDef Send_Frame(uint8_t address, uint8_t cmd, uint8_t *data, uint8_t data_len) {
+    uint8_t frame[256]; // 根据需要调整
+    uint8_t index = 0;
+    
+    // 起始位
+    frame[index++] = FRAME_START_1;
+    frame[index++] = FRAME_START_2;
+    frame[index++] = FRAME_START_3;
+
+    // 地址位
+    frame[index++] = address;
+
+    // CMD/ID
+    frame[index++] = cmd;
+
+    // 长度位
+    frame[index++] = data_len;
+
+    // 数据内容
+    for (uint8_t i = 0; i < data_len; i++) {
+        frame[index++] = data[i];
+    }
+
+    // 校验和计算
+    uint16_t checksum = cmd + data_len;
+    for (uint8_t i = 0; i < data_len; i++) {
+        checksum += data[i];
+    }
+    checksum = ~checksum + 1;  // 取反加1
+
+    // 校验和高低位
+    frame[index++] = (checksum >> 8) & 0xFF;
+    frame[index++] = checksum & 0xFF;
+
+    // 停止位
+    frame[index++] = FRAME_STOP;
+
+    // 切换为发送模式
+    Set_Transmit_Mode();
+    
+    // 发送数据
+    HAL_StatusTypeDef result = HAL_UART_Transmit(&huart2, frame, index, HAL_MAX_DELAY);
+
+    // 切换为接收模式
+    Set_Receive_Mode();
+
+    return result;
+}
+
+// 接收帧
+HAL_StatusTypeDef Receive_Frame(uint8_t *buffer, uint8_t *cmd, uint8_t *data, uint8_t *data_len) {
+    uint8_t frame[256]; // 根据需要调整
+    HAL_StatusTypeDef result = HAL_UART_Receive(&huart2, frame, sizeof(frame), HAL_MAX_DELAY);
+    if (result != HAL_OK) return result;
+
+    // 解析起始位和地址
+    if (frame[0] != FRAME_START_1 || frame[1] != FRAME_START_2 || frame[2] != FRAME_START_3) {
+        return HAL_ERROR;  // 起始位错误
+    }
+
+    uint8_t address = frame[3];
+    *cmd = frame[4];
+    *data_len = frame[5];
+
+    // 数据内容提取
+    for (uint8_t i = 0; i < *data_len; i++) {
+        data[i] = frame[6 + i];
+    }
+
+    // 校验和验证
+    uint16_t checksum = *cmd + *data_len;
+    for (uint8_t i = 0; i < *data_len; i++) {
+        checksum += data[i];
+    }
+    checksum = ~checksum + 1;
+    
+    uint16_t received_checksum = (frame[6 + *data_len] << 8) | frame[7 + *data_len];
+    if (checksum != received_checksum) {
+        return HAL_ERROR;  // 校验和错误
+    }
+
+    // 检查停止位
+    if (frame[8 + *data_len] != FRAME_STOP) {
+        return HAL_ERROR;  // 停止位错误
+    }
+
+    return HAL_OK;
+}
+
+void rs485_sample()
+{
+// 发送握手命令
+uint8_t address = 0x5A;
+uint8_t cmd = CMD_HANDSHAKE;
+uint8_t data[1] = {0};  // 握手没有数据
+Send_Frame(address, cmd, data, 0);
+
+// 接收响应
+uint8_t response_cmd;
+uint8_t response_data[256];
+uint8_t response_len;
+if (Receive_Frame(buffer, &response_cmd, response_data, &response_len) == HAL_OK) {
+    // 处理响应数据
+}
+
+
+}

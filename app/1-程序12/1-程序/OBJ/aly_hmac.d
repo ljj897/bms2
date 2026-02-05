@@ -1,0 +1,11 @@
+..\obj\aly_hmac.o: aly_hmac.c
+..\obj\aly_hmac.o: aly_hmac.h
+..\obj\aly_hmac.o: D:\Keil_v5\ARM\ARMCC\Bin\..\include\string.h
+..\obj\aly_hmac.o: D:\Keil_v5\ARM\ARMCC\Bin\..\include\stdint.h
+..\obj\aly_hmac.o: D:\Keil_v5\ARM\ARMCC\Bin\..\include\stdio.h
+..\obj\aly_hmac.o: ..\Mbedtls\include\mbedtls/sha1.h
+..\obj\aly_hmac.o: ..\Mbedtls\include\mbedtls/config.h
+..\obj\aly_hmac.o: ..\Mbedtls\include\mbedtls/check_config.h
+..\obj\aly_hmac.o: D:\Keil_v5\ARM\ARMCC\Bin\..\include\limits.h
+..\obj\aly_hmac.o: D:\Keil_v5\ARM\ARMCC\Bin\..\include\stddef.h
+..\obj\aly_hmac.o: ..\Mbedtls\include\mbedtls/md5.h

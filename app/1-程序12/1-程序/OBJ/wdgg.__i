@@ -1,0 +1,6 @@
+--c99 -c --cpu Cortex-M3 -g -O0 --apcs=interwork -I ..\USER -I ..\CORE -I ..\STM32F10x_FWLib\inc -I ..\SYSTEM\delay -I ..\SYSTEM\sys -I ..\SYSTEM\usart -I ..\HARDWARE\inc -I ..\EC800M -I ..\W25Q64
+-I.\RTE\_Template
+-ID:\Keil_v5\Packs\Keil\STM32F1xx_DFP\2.4.0\Device\Include
+-ID:\Keil_v5\ARM\CMSIS\Include
+-D__UVISION_VERSION="529" -DSTM32F10X_MD -DSTM32F10X_MD -DUSE_STDPERIPH_DRIVER
+-o ..\obj\wdgg.o --omf_browse ..\obj\wdgg.crf --depend ..\obj\wdgg.d "wdgg.c"
